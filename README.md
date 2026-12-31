@@ -1,37 +1,86 @@
+<div align="center">
+
+<img src="src-tauri/icons/128x128@2x.png" width="112" alt="Trillume icon: three white pills on black">
+
 # Trillume
 
-Three frosted-glass pills at the bottom of the screen: Start and widgets, pinned and open apps, system icons. Built with Tauri 2 for Windows 11.
+A minimalist, frosted-glass taskbar for Windows 11.
 
-## One-time setup
+[Download](https://github.com/denqxi/Trillume/releases/latest) · [Report a problem](https://github.com/denqxi/Trillume/issues)
 
-1. **Microsoft C++ Build Tools**: install from https://visualstudio.microsoft.com/visual-cpp-build-tools/ and tick "Desktop development with C++".
-2. **Rust**: install from https://rustup.rs (if `rustc -V` already works, skip). Then run `rustup default stable-msvc`.
-3. **Node.js LTS**: from https://nodejs.org (if `node -v` already works, skip).
-4. **WebView2**: already included in Windows 11.
-5. VS Code extensions: **rust-analyzer** and **Tauri** (VS Code will suggest them).
+</div>
 
-## Run
+Trillume puts three floating pills at the bottom of your screen. They slide away when you don't need them and come back when your mouse touches the bottom edge.
 
-    npm install
-    npm run tauri dev
+```
+( ⊞  ☁ 29° )     ( ⌕  ▣ │ your pinned and open apps )     ( ⌃  Wi-Fi  volume  battery  9:36 )
+```
 
-The first build takes several minutes. Then move the mouse to the bottom edge of the screen, just above the Windows taskbar.
+## What it does
 
-- The center pill shows the apps pinned to your Windows taskbar, then any others that are open. Pin or unpin in Windows to change it.
-- Click an app to open it, switch to it, or minimize it. With several windows, each click moves to the next.
-- Click Search to find installed apps. Up, Down and Enter pick a result, Esc closes. The last two rows search your files or Google.
-- While music plays, a small island shows it at the top of the screen. Over a window it tucks into a thin line at the top edge so it does not hide your tabs. Point at it for the controls; click the cover to open the player. Turn it off with "Music island" in the right-click menu.
-- The Wi-Fi, volume and battery icons follow the signal, the sound level and the charge. Point at them for the details.
-- For live weather, right-click a pill, choose "Weather city..." and pick your city. Until then nothing is sent. The city name you type and then its coordinates go to [Open-Meteo](https://open-meteo.com), which provides the data (CC BY 4.0).
-- Right-click Start or an app for the menu Windows shows there (without pinning), with "Trillume options" at the bottom. Right-click anywhere else on a pill for just those options.
-- Trillume options let you choose auto-hide or always open, hide the Windows taskbar, start with Windows (installed app only), or quit (Ctrl+C in the terminal also quits).
-- The Windows taskbar comes back when this app closes. If it ever stays hidden, open Task Manager (Ctrl+Shift+Esc), right-click "Windows Explorer" and choose Restart.
-- To replace the Windows taskbar, use "Hide Windows taskbar" in that menu. Windows' own auto-hide setting would pop its taskbar up over the pills.
+- **Apps:** shows the apps pinned to your Windows taskbar, then any others that are open. Click to open, switch or minimize.
+- **Search:** the center pill opens into a search box for your installed apps, with shortcuts to search your files or Google.
+- **Music island:** a small pill at the top of the screen shows what's playing, with controls when you point at it. Over a window it tucks into a thin line, so your browser tabs stay visible.
+- **Live icons:** Wi-Fi, volume and battery show their real state. Point at them for details.
+- **Weather:** shows the temperature for a city you choose, in Celsius or Fahrenheit.
+- **Right-click menus:** close to the ones Windows shows for Start and for each app, with Trillume's options at the bottom.
 
-## Build an installer
+## Install
 
-    npm run tauri build
+1. Download the setup file from the [latest release](https://github.com/denqxi/Trillume/releases/latest) and run it. You need Windows 11.
+2. Move your mouse to the bottom edge of the screen to bring up the pills.
+3. Right-click an empty part of a pill to see the options.
 
-## Custom icons
+The installer isn't signed, so Windows may say it protected your PC. If you trust the download, choose **More info**, then **Run anyway**. You can also [build it yourself](#build-it-yourself).
 
-Put SVG files in `src/icons/`, named `start.svg`, `chrome.svg`, `brave.svg`, `vscode.svg`, `files.svg`, `music.svg`, `claude.svg`, and so on. They replace the usual icon whenever that button or app is shown, and appear in grayscale. Use white artwork for the best contrast.
+### Use it as your main taskbar
+
+In the options, choose **Hide Windows taskbar** and **Start with Windows**. Leave Windows' own "Automatically hide the taskbar" setting off, or its taskbar will pop up over the pills.
+
+The Windows taskbar comes back when you quit Trillume. If it ever stays hidden, press Ctrl+Shift+Esc, right-click **Windows Explorer** and choose **Restart**.
+
+Before uninstalling, turn off **Start with Windows**.
+
+## Good to know
+
+- Pin and unpin apps in Windows. Trillume follows your pins but can't change them.
+- Some features rely on parts of Windows that Microsoft doesn't document, such as reading your pins and opening the hidden tray icons. A Windows update could break them.
+- It has only been tested on one Windows 11 PC with a single monitor. Reports from other setups are welcome.
+
+## Privacy
+
+Trillume has no account, ads or tracking. It goes online by itself only for the weather, and only after you open the city picker: the city name you type, then that city's coordinates, go to [Open-Meteo](https://open-meteo.com). Choosing the Google row in search opens your browser with what you typed.
+
+Your settings stay in a file on your PC.
+
+## Build it yourself
+
+You need:
+
+- [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with "Desktop development with C++"
+- [Rust](https://rustup.rs) with the `stable-msvc` toolchain
+- [Node.js LTS](https://nodejs.org)
+
+```
+npm install
+npm run tauri dev      # run it
+npm run tauri build    # make an installer
+```
+
+The first build takes several minutes. Quit the installed app before running the development copy, or you'll see two sets of pills.
+
+To run the tests, use `cargo test --lib` in `src-tauri`.
+
+### Custom icons
+
+Put SVG files in `src/icons/`, named after the button or app: `start.svg`, `chrome.svg`, `vscode.svg`, `files.svg` and so on. They're shown in grayscale, so white artwork works best.
+
+## Credits
+
+Built with [Tauri](https://tauri.app). Weather data by [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
+
+Trillume isn't affiliated with Microsoft.
+
+## License
+
+[MIT](LICENSE)
