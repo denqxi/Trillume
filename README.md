@@ -23,7 +23,8 @@ The first build takes several minutes. Then move the mouse to the bottom edge of
 - While music plays, a small island shows it at the top of the screen. Over a window it tucks into a thin line at the top edge so it does not hide your tabs. Point at it for the controls; click the cover to open the player. Turn it off with "Music island" in the right-click menu.
 - The Wi-Fi, volume and battery icons follow the signal, the sound level and the charge. Point at them for the details.
 - For live weather, right-click a pill, choose "Weather city..." and pick your city. Until then nothing is sent. The city name you type and then its coordinates go to [Open-Meteo](https://open-meteo.com), which provides the data (CC BY 4.0).
-- Right-click a pill to choose auto-hide or always open, hide the Windows taskbar, start with Windows (installed app only), or quit (Ctrl+C in the terminal also quits).
+- Right-click Start or an app for the menu Windows shows there (without pinning), with "Trillume options" at the bottom. Right-click anywhere else on a pill for just those options.
+- Trillume options let you choose auto-hide or always open, hide the Windows taskbar, start with Windows (installed app only), or quit (Ctrl+C in the terminal also quits).
 - The Windows taskbar comes back when this app closes. If it ever stays hidden, open Task Manager (Ctrl+Shift+Esc), right-click "Windows Explorer" and choose Restart.
 - To replace the Windows taskbar, use "Hide Windows taskbar" in that menu. Windows' own auto-hide setting would pop its taskbar up over the pills.
 

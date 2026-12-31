@@ -2,12 +2,15 @@ mod apps;
 mod battery;
 mod glass;
 mod icons;
+mod jumplist;
 mod media;
+mod menus;
 mod motion;
 mod network;
 mod pins;
 mod search;
 mod settings;
+mod startmenu;
 mod startup;
 mod taskbar;
 mod tray;
@@ -21,6 +24,7 @@ use network::Network;
 use volume::Volume;
 use weather::{City, Reading, Sky};
 use media::Track;
+use menus::{Act, Line};
 use motion::{Glide, Island, Mood, Shape, Side, Slide};
 use search::{Kind, Row};
 use settings::Settings;
@@ -37,7 +41,8 @@ use std::{
 };
 use tauri::{
     AppHandle, Emitter, Manager, State, WebviewWindow,
-    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
+    menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu},
+    Wry,
 };
 use windows::Win32::{
     Foundation::HWND,
@@ -192,47 +197,134 @@ fn this_program() -> String {
     std::env::current_exe().unwrap_or_default().to_string_lossy().into_owned()
 }
 
-/// The right-click menu. Stays here until it closes.
+/// What the items of the open menu do, by their number.
+#[derive(Default)]
+struct Offered {
+    acts: Mutex<Vec<Act>>,
+    /// The chosen one opens something, which should come to the front.
+    opening: AtomicBool,
+}
+
+type MenuItems = Vec<Box<dyn IsMenuItem<Wry>>>;
+
+fn as_items(app: &AppHandle, lines: Vec<Line>, acts: &mut Vec<Act>) -> tauri::Result<MenuItems> {
+    let mut items: MenuItems = vec![];
+    for line in lines {
+        items.push(match line {
+            Line::Heading(text) => {
+                Box::new(MenuItem::new(app, menus::label(&text), false, None::<&str>)?)
+            }
+            Line::Item(text, act) => {
+                acts.push(act);
+                let id = format!("act:{}", acts.len() - 1);
+                Box::new(MenuItem::with_id(app, id, menus::label(&text), true, None::<&str>)?)
+            }
+            Line::Separator => Box::new(PredefinedMenuItem::separator(app)?),
+            Line::Submenu(text, lines) => {
+                let inner = as_items(app, lines, acts)?;
+                Box::new(Submenu::with_items(app, menus::label(&text), true, &borrowed(&inner))?)
+            }
+        });
+    }
+    Ok(items)
+}
+
+fn borrowed(items: &MenuItems) -> Vec<&dyn IsMenuItem<Wry>> {
+    items.iter().map(|item| item.as_ref()).collect()
+}
+
+/// Trillume's own choices.
+fn options(app: &AppHandle, now: Settings) -> tauri::Result<MenuItems> {
+    let check = |id, text, on| CheckMenuItem::with_id(app, id, text, true, on, None::<&str>);
+    let start = if CAN_START_WITH_WINDOWS {
+        check("startup", "Start with Windows", Startup::new().is_on(&this_program()))?
+    } else {
+        let text = "Start with Windows (installed app only)";
+        CheckMenuItem::with_id(app, "startup", text, false, false, None::<&str>)?
+    };
+    Ok(vec![
+        Box::new(check("auto_hide", "Auto-hide", !now.always_open)?),
+        Box::new(check("always_open", "Always open", now.always_open)?),
+        Box::new(PredefinedMenuItem::separator(app)?),
+        Box::new(check("hide_taskbar", "Hide Windows taskbar", now.hide_taskbar)?),
+        Box::new(start),
+        Box::new(check("music_island", "Music island", now.music_island)?),
+        Box::new(PredefinedMenuItem::separator(app)?),
+        Box::new(MenuItem::with_id(app, "city", "Weather city\u{2026}", true, None::<&str>)?),
+        Box::new(check("fahrenheit", "Fahrenheit", now.fahrenheit)?),
+        Box::new(PredefinedMenuItem::separator(app)?),
+        Box::new(MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?),
+    ])
+}
+
+/// The right-click menu: Start's or an app's own with Trillume's options below, or just
+/// those. Stays here until it closes.
 #[tauri::command(async)]
-fn menu(app: AppHandle, window: WebviewWindow, choices: State<Choices>) -> Result<(), String> {
+fn menu(
+    app: AppHandle,
+    window: WebviewWindow,
+    choices: State<Choices>,
+    offered: State<Offered>,
+    start: bool,
+    key: Option<String>,
+) -> Result<(), String> {
     if choices.menu_open.swap(true, Ordering::SeqCst) {
         return Ok(());
     }
     let front = apps::foreground();
-    let now = choices.get();
+    offered.opening.store(false, Ordering::SeqCst);
     let popup = || -> tauri::Result<()> {
-        let check = |id, text, on| CheckMenuItem::with_id(&app, id, text, true, on, None::<&str>);
-        let start = if CAN_START_WITH_WINDOWS {
-            check("startup", "Start with Windows", Startup::new().is_on(&this_program()))?
-        } else {
-            let text = "Start with Windows (installed app only)";
-            CheckMenuItem::with_id(&app, "startup", text, false, false, None::<&str>)?
+        let lines = match key.and_then(|key| listed(&app.state::<Apps>(), &key).ok()) {
+            Some(clicked) => {
+                let installed = app.state::<Finder>().installed.lock().unwrap().clone();
+                menus::app(&clicked, &installed)
+            }
+            None if start => menus::start(),
+            None => vec![],
         };
-        let menu = Menu::with_items(
-            &app,
-            &[
-                &check("auto_hide", "Auto-hide", !now.always_open)?,
-                &check("always_open", "Always open", now.always_open)?,
-                &PredefinedMenuItem::separator(&app)?,
-                &check("hide_taskbar", "Hide Windows taskbar", now.hide_taskbar)?,
-                &start,
-                &check("music_island", "Music island", now.music_island)?,
-                &PredefinedMenuItem::separator(&app)?,
-                &MenuItem::with_id(&app, "city", "Weather city\u{2026}", true, None::<&str>)?,
-                &check("fahrenheit", "Fahrenheit", now.fahrenheit)?,
-                &PredefinedMenuItem::separator(&app)?,
-                &MenuItem::with_id(&app, "quit", "Quit", true, None::<&str>)?,
-            ],
-        )?;
-        window.popup_menu(&menu)
+        let own = options(&app, choices.get())?;
+        let mut acts = vec![];
+        let mut items = as_items(&app, lines, &mut acts)?;
+        *offered.acts.lock().unwrap() = acts;
+        if items.is_empty() {
+            items = own;
+        } else {
+            items.push(Box::new(PredefinedMenuItem::separator(&app)?));
+            items.push(Box::new(Submenu::with_items(&app, "Trillume options", true, &borrowed(&own))?));
+        }
+        window.popup_menu(&Menu::with_items(&app, &borrowed(&items))?)
     };
     let result = popup().map_err(|e| e.to_string());
-    apps::focus(front);
+    // The choice arrives just after the menu closes. What it opens may only come to the
+    // front while this program is still there, so the focus is not given back first.
+    let closed = Instant::now();
+    while !offered.opening.load(Ordering::SeqCst) && closed.elapsed() < Duration::from_millis(100) {
+        thread::sleep(Duration::from_millis(5));
+    }
+    if !offered.opening.load(Ordering::SeqCst) {
+        apps::focus(front);
+    }
     choices.menu_open.store(false, Ordering::SeqCst);
     result
 }
 
+/// Does what the numbered item of Start's or an app's menu says.
+fn perform(app: &AppHandle, number: usize) {
+    let offered = app.state::<Offered>();
+    let Some(act) = offered.acts.lock().unwrap().get(number).cloned() else { return };
+    offered.opening.store(!matches!(act, Act::Close(_)), Ordering::SeqCst);
+    // Off the main thread: a slow launch must not freeze the pills.
+    thread::spawn(move || {
+        if let Err(e) = menus::act(&act) {
+            eprintln!("{e}");
+        }
+    });
+}
+
 fn chosen(app: &AppHandle, id: &str) {
+    if let Some(number) = id.strip_prefix("act:").and_then(|n| n.parse().ok()) {
+        return perform(app, number);
+    }
     let choices = app.state::<Choices>();
     match id {
         "auto_hide" => choices.change(|s| s.always_open = false),
@@ -1010,6 +1102,7 @@ pub fn run() {
         // Pages can call in before setup runs, so their state comes first.
         .manage(Frosted::default())
         .manage(Apps::default())
+        .manage(Offered::default())
         .manage(Icons::default())
         .manage(Finder::default())
         .manage(Player::default())

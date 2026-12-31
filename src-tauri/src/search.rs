@@ -2,9 +2,15 @@
 
 use crate::{pins::take_string, weather::City};
 use serde::{Deserialize, Serialize};
-use windows::Win32::UI::Shell::{
-    BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, KF_FLAG_DEFAULT,
-    SHGetKnownFolderItem, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
+use windows::{
+    Win32::{
+        Storage::EnhancedStorage::PKEY_Link_TargetParsingPath,
+        UI::Shell::{
+            BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, IShellItem2,
+            KF_FLAG_DEFAULT, SHGetKnownFolderItem, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
+        },
+    },
+    core::Interface,
 };
 
 const MOST_APPS: usize = 6;
@@ -14,6 +20,8 @@ pub struct Entry {
     pub name: String,
     /// Its name inside Windows' apps folder.
     pub id: String,
+    /// The program behind it. Empty for Store apps.
+    pub exe: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -57,7 +65,13 @@ pub fn installed() -> Vec<Entry> {
             let [Some(item)] = next else { break };
             let text = |form| item.GetDisplayName(form).ok().and_then(take_string);
             if let (Some(name), Some(id)) = (text(SIGDN_NORMALDISPLAY), text(SIGDN_PARENTRELATIVEPARSING)) {
-                found.push(Entry { name, id });
+                let exe = item
+                    .cast::<IShellItem2>()
+                    .and_then(|item| item.GetString(&PKEY_Link_TargetParsingPath))
+                    .ok()
+                    .and_then(take_string)
+                    .unwrap_or_default();
+                found.push(Entry { name, id, exe });
             }
         }
     }
@@ -169,7 +183,7 @@ mod tests {
 
     fn find(query: &str, names: &[&str]) -> Vec<String> {
         let apps: Vec<Entry> =
-            names.iter().map(|n| Entry { name: n.to_string(), id: format!("id:{n}") }).collect();
+            names.iter().map(|n| Entry { name: n.to_string(), id: format!("id:{n}"), exe: String::new() }).collect();
         rank(query, &apps).into_iter().map(|e| e.name.clone()).collect()
     }
 

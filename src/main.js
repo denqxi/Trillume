@@ -83,6 +83,7 @@ function makeAppButton(app) {
   const letter = document.createElement("span");
   letter.className = "letter";
   letter.textContent = [...app.name][0]?.toUpperCase() ?? "?";
+  button.dataset.key = app.key;
   button.append(letter);
   button.addEventListener("click", () => {
     tick(button);
@@ -388,10 +389,11 @@ if (name === "island") {
   document.getElementById("cover").addEventListener("click", () => invoke("show_player").catch(console.error));
 }
 
-// Right-click opens the menu: auto-hide or always open, Windows taskbar, quit
+// Right-click: Start and apps get what Windows shows for them, with Trillume's options below
 document.addEventListener("contextmenu", (e) => {
   e.preventDefault();
-  invoke("menu").catch(console.error);
+  const { id, key } = e.target.closest("button")?.dataset ?? {};
+  invoke("menu", { start: id === "start", key }).catch(console.error);
 });
 
 function clock() {

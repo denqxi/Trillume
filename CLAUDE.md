@@ -7,7 +7,8 @@ Goal: minimalist Windows 11 taskbar replacement, Tauri 2 + plain HTML/CSS/JS.
 - Frosted glass: Windows blur behind a milky slate tint with a light sheen (a near-black tint looks flat over dark wallpapers), bright gradient hairline border, fully rounded.
 - One-color white icons; custom icons in src/icons override them. Only the music cover is in color.
 - Auto-hide, triggered at the bottom edge; all three appear together. Left slides off the left side, right off the right side, center off the bottom.
-- Right-click menu: auto-hide (default) or always open, hide the Windows taskbar (off by default), start with Windows (off by default, greyed out in development builds), quit. In always-open mode the pills float over windows and give way to full-screen apps.
+- Right-click on Start or an app: a copy of what Windows shows there, drawn by Trillume because Windows lets no program extend its own menus, with "Trillume options" as a submenu. No pin or unpin: Windows blocks that. Anywhere else on the pills, just the options.
+- Trillume options: auto-hide (default) or always open, hide the Windows taskbar (off by default), start with Windows (off by default, greyed out in development builds), quit. In always-open mode the pills float over windows and give way to full-screen apps.
 - Search expands the center pill into a field; results (installed apps, then hand-offs to File Explorer and Google) sit in a panel above. Only this pill ever takes keyboard focus, and only while searching.
 - The right pill slides aside while Windows' quick settings or calendar is open: those panels cannot be moved or shortened without cutting them off. The center pill does the same for Start and Windows' own search.
 - Music island at the top center: drops in as a dot, opens into a small pill while something plays, a card with controls under the mouse, and closes back into a dot to leave. Over a window it tucks into a thin line at the top edge 3 s after a song starts, so tabs stay usable; the mouse must rest on the line to open the card. Leaves 10 s after a pause, or with the player; hidden in full screen. A paused player keeps it until another one plays, so its play button never starts a different app.
@@ -30,6 +31,9 @@ Goal: minimalist Windows 11 taskbar replacement, Tauri 2 + plain HTML/CSS/JS.
 - src-tauri/src/media.rs: what is playing and its controls. Needs multithreaded COM; on a thread set up for shell calls it hangs forever.
 - src-tauri/src/{battery,volume,network}.rs: what the right pill's icons show
 - src-tauri/src/weather.rs: city lookup and current weather
+- src-tauri/src/menus.rs: what those two menus contain and what their items do
+- src-tauri/src/startmenu.rs: Start's entries (Windows' WinX folder) and signing out, sleep, shutting down
+- src-tauri/src/jumplist.rs: an app's tasks and recent items (undocumented files)
 - src-tauri/src/icons.rs: app icons as PNG
 - src-tauri/src/tray.rs: opens Windows' hidden tray icons by pressing the taskbar's own arrow through UI Automation
 - src-tauri/tauri.conf.json: starting window sizes (lib.rs sets the real ones). The identifier keeps the project's old name, floating-taskbar, because the saved settings live under it.

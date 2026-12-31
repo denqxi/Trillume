@@ -7,7 +7,7 @@ use crate::{
 use std::{mem::size_of, path::Path};
 use windows::{
     Win32::{
-        Foundation::{CloseHandle, HWND, LPARAM, WIN32_ERROR},
+        Foundation::{CloseHandle, HWND, LPARAM, WIN32_ERROR, WPARAM},
         Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute},
         Storage::Packaging::Appx::GetApplicationUserModelId,
         System::Threading::{
@@ -19,8 +19,8 @@ use windows::{
             WindowsAndMessaging::{
                 EnumWindows, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetClassNameW, GetForegroundWindow, GetWindowRect, GetShellWindow, GetWindow,
                 GetWindowLongPtrW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow,
-                IsWindowVisible, SW_MINIMIZE, SW_RESTORE, SW_SHOWNORMAL, SetForegroundWindow,
-                ShowWindowAsync, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+                IsWindowVisible, PostMessageW, SW_MINIMIZE, SW_RESTORE, SW_SHOWNORMAL, SetForegroundWindow,
+                ShowWindowAsync, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
                 WS_THICKFRAME,
             },
         },
@@ -46,6 +46,8 @@ pub struct App {
     pub active: bool,
     pub exe: Option<String>,
     pub launch: Option<String>,
+    /// What Windows calls the app, where a pin or a window says so.
+    pub aumid: Option<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -81,6 +83,7 @@ pub fn merge(pins: &[Pin], wins: &[Win], foreground: isize) -> Vec<App> {
             active: false,
             exe: pin.exe.clone(),
             launch: Some(pin.launch.clone()),
+            aumid: pin.aumid.clone(),
         })
         .collect();
     let mut sorted: Vec<&Win> = wins.iter().collect();
@@ -107,9 +110,13 @@ pub fn merge(pins: &[Pin], wins: &[Win], foreground: isize) -> Vec<App> {
                     active: false,
                     exe: own_id.is_none().then(|| win.exe.clone()),
                     launch: None,
+                    aumid: None,
                 });
                 apps.len() - 1
             });
+        if apps[at].aumid.is_none() {
+            apps[at].aumid = win.aumid.clone();
+        }
         apps[at].windows.push(win.hwnd);
         apps[at].active |= win.hwnd == foreground;
     }
@@ -241,6 +248,10 @@ pub fn focus(hwnd: isize) {
     }
 }
 
+pub fn close(hwnd: isize) {
+    let _ = unsafe { PostMessageW(Some(handle(hwnd)), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+}
+
 pub fn launch(target: &str) -> Result<(), String> {
     pins::init_com();
     let code = unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(target), None, None, SW_SHOWNORMAL) };
@@ -335,7 +346,7 @@ mod tests {
     fn app(windows: &[isize], launch: Option<&str>) -> App {
         App {
             key: "k".into(), name: "n".into(), pinned: false, windows: windows.to_vec(), last_used: None,
-            active: false, exe: None, launch: launch.map(Into::into),
+            active: false, exe: None, launch: launch.map(Into::into), aumid: None,
         }
     }
 
@@ -372,6 +383,13 @@ mod tests {
         let pins = [pin("Path", "Other", r"C:\x\same.exe"), pin("Id", "Right", r"C:\y\y.exe")];
         let apps = merge(&pins, &[win(1, r"C:\x\same.exe", Some("Right"))], 0);
         assert_eq!((apps[0].windows.len(), apps[1].windows.len()), (0, 1));
+    }
+
+    #[test]
+    fn an_app_keeps_the_id_its_pin_or_window_gives() {
+        let wins = [win(1, r"C:\Code\Code.exe", None), win(2, r"C:\Code\Code.exe", Some("VSCode"))];
+        let ids: Vec<_> = merge(&pins(), &wins, 0).into_iter().map(|app| app.aumid.unwrap()).collect();
+        assert_eq!(ids, ["Microsoft.Windows.Explorer", "Chrome", "VSCode"]);
     }
 
     #[test]
