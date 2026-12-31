@@ -1,0 +1,108 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; user-select: none; }
+body { display: flex; align-items: center; justify-content: center; font-family: "Segoe UI", system-ui, sans-serif; color: #fff; }
+.pill { position: relative; box-sizing: border-box; padding: 0 8px; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; gap: 2px; border-radius: 999px; background: rgba(12, 18, 24, .45); }
+/* Glass: a milky body so it shows even over black, light falling from the top */
+.frosted .pill {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.04) 45%, rgba(255,255,255,.02) 70%, rgba(255,255,255,.1)),
+    rgba(40, 48, 62, .3);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.4), inset 0 0 14px rgba(255,255,255,.1);
+}
+.pill[hidden] { display: none; }
+.pill::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(170deg, rgba(255,255,255,.95), rgba(255,255,255,.22) 45%, rgba(255,255,255,.6));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.b { width: 44px; height: 44px; flex: none; padding: 0; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; display: flex; align-items: center; justify-content: center; }
+.b:hover, .b:focus-visible { background: rgba(255, 255, 255, .18); }
+.b svg { filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+.b img { width: 22px; height: 22px; filter: grayscale(1); }
+.sep { width: 1px; height: 24px; margin: 0 10px; background: rgba(255,255,255,.35); }
+.small { width: 32px; }
+.tray { width: auto; padding: 0 8px; gap: 8px; }
+.time { text-shadow: 0 1px 2px rgba(0,0,0,.6); width: auto; padding: 0 8px; flex-direction: column; align-items: flex-end; font-size: 11px; line-height: 15px; }
+.time strong { font-size: 13px; font-weight: 600; }
+
+/* Pinned and open apps */
+.apps { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.apps .sep { flex: none; }
+.app { position: relative; }
+.app .letter { font-size: 17px; font-weight: 600; }
+.app.open::after { content: ""; position: absolute; bottom: 2px; left: 50%; width: 4px; height: 4px; border-radius: 999px; background: #fff; transform: translateX(-50%); transition: width .15s ease-out; }
+.app.active::after { width: 14px; }
+@media (prefers-reduced-motion: reduce) { .app.open::after { transition: none; } }
+
+/* Search: the center pill turns into a field, results sit in a panel above */
+.finder { display: none; flex: 1; min-width: 0; align-items: center; gap: 10px; padding: 0 4px 0 12px; animation: appear .18s ease-out; }
+.finder svg { flex: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+.finder input { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 15px; text-shadow: 0 1px 2px rgba(0,0,0,.6); user-select: text; }
+.finder input::placeholder { color: rgba(255,255,255,.75); }
+.searching .pill > :not(.finder) { display: none; }
+.searching .finder { display: flex; }
+.results { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; padding: 8px; border-radius: 22px; overflow: hidden; }
+.frosted .results { background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.03) 60px), rgba(30, 37, 49, .55); }
+.row { flex: none; height: 48px; padding: 0 12px; border: 0; border-radius: 14px; display: flex; align-items: center; gap: 12px; background: transparent; color: inherit; font: inherit; font-size: 14px; text-align: left; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.row:hover { background: rgba(255,255,255,.1); }
+.row.selected { background: rgba(255,255,255,.2); }
+.row .icon { flex: none; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+.row .icon img { width: 24px; height: 24px; filter: grayscale(1); }
+.row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes appear { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .finder { animation: none; } }
+
+/* Wi-Fi and volume: what is missing from full strength stays as a faint trace */
+.dim { opacity: .3; }
+#network .slash, #network .alert, #network .wired, #volume .cross { display: none; }
+#network.none .slash, #network.offline .alert, #network.wired .wired, #volume.silent .cross { display: block; }
+#network.wired .wifi, #volume.silent .wave { display: none; }
+#network.none .wifi { opacity: .45; }
+
+/* Battery: the level is drawn by width, the bolt shows while plugged in */
+#battery-bolt { display: none; }
+#battery.plugged #battery-bolt { display: block; }
+#battery.none { display: none; }
+
+/* Music island: a small pill, and a card once the window grows under the mouse */
+.island { gap: 10px; padding: 0 14px 0 8px; border-radius: 28px; justify-content: flex-start; overflow: hidden; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.cover { flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.14); color: inherit; }
+.cover img { width: 100%; height: 100%; object-fit: cover; }
+.cover:focus-visible { outline: 2px solid #fff; }
+.track { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.track span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#title { font-size: 13px; font-weight: 600; }
+#artist { display: none; font-size: 13px; color: rgba(255,255,255,.85); }
+.bars { flex: none; display: flex; align-items: center; gap: 3px; height: 16px; }
+.bars i { width: 3px; height: 100%; border-radius: 2px; background: #fff; transform: scaleY(.25); transition: transform .2s ease-out; }
+.playing .bars i { animation: bar .9s ease-in-out infinite alternate; }
+.playing .bars i:nth-child(2) { animation-delay: -.55s; }
+.playing .bars i:nth-child(3) { animation-delay: -.25s; }
+.progress, .controls { display: none; }
+.b:disabled { opacity: .4; background: transparent; }
+#toggle .play, .playing #toggle .pause { display: block; }
+#toggle .pause, .playing #toggle .play { display: none; }
+@keyframes bar { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+/* It drops in as a bright dot; what it shows appears as it opens */
+.island { transition: background-color .15s ease-out; }
+.island > * { transition: opacity .15s ease-out; }
+@media (max-width: 110px) {
+  .pill.island { padding: 0; background-color: rgba(255,255,255,.8) !important; }
+  .island > * { opacity: 0; }
+}
+/* Tucked in, it is a thin line; the dark rim keeps it visible over light tabs */
+@media (max-height: 8px) {
+  .pill.island { border: solid rgba(0,0,0,.55); border-width: 0 1px 1px; }
+  .pill.island::before { display: none; }
+}
+@media (min-height: 90px) {
+  .island { display: grid; grid-template: 56px 20px 44px / 56px 1fr; gap: 6px 14px; padding: 16px; align-content: start; align-items: center; }
+  .island[hidden] { display: none; }
+  .island .cover { width: 56px; height: 56px; border-radius: 12px; }
+  #title { font-size: 15px; }
+  #artist { display: block; }
+  .bars { display: none; }
+  .progress { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .progress.none { visibility: hidden; }
+  .progress .line { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.28); overflow: hidden; }
+  .progress .line i { display: block; height: 100%; width: 100%; background: #fff; transform-origin: left; transform: scaleX(0); }
+  .controls { grid-column: 1 / -1; display: flex; justify-content: center; gap: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .playing .bars i { animation: none; transform: scaleY(.7); } }

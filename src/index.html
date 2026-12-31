@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Pillume</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="main.js" defer></script>
+</head>
+<body>
+  <nav class="pill" data-pill="left" hidden>
+    <button class="b" data-id="start" title="Start" aria-label="Start"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="3.5" width="8" height="8" rx=".8"/><rect x="12.5" y="3.5" width="8" height="8" rx=".8"/><rect x="3.5" y="12.5" width="8" height="8" rx=".8"/><rect x="12.5" y="12.5" width="8" height="8" rx=".8"/></svg></button>
+    <span class="sep"></span>
+    <button class="b" data-id="widgets" title="Weather and widgets" aria-label="Weather and widgets"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 18h9a4 4 0 0 0 .5-8 6 6 0 0 0-11.3 1.5A3.3 3.3 0 0 0 8 18z"/></svg></button>
+  </nav>
+  <nav class="pill" data-pill="center" hidden>
+    <button class="b" data-id="search" title="Search" aria-label="Search"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+    <button class="b" data-id="taskview" title="Task view" aria-label="Task view"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="12" height="12" rx="2"/><path d="M9 4h9a3 3 0 0 1 3 3v9"/></svg></button>
+    <span class="sep"></span>
+    <div class="apps" id="apps"></div>
+    <div class="finder" id="finder">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <input id="query" type="text" placeholder="Search apps, files, web" aria-label="Search apps, files, web" autocomplete="off" spellcheck="false">
+      <button class="b small" id="close-search" title="Close search" aria-label="Close search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+  </nav>
+  <nav class="pill" data-pill="right" hidden>
+    <button class="b small" data-id="hidden" title="Show hidden icons" aria-label="Show hidden icons"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
+    <button class="b tray" data-id="quick" title="Quick settings" aria-label="Quick settings"><svg id="network" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g class="wifi"><circle cx="12" cy="19" r="1" fill="currentColor"/><path class="arc" d="M10 16a4 4 0 0 1 4 0"/><path class="arc" d="M6.500 12.500a9 9 0 0 1 11 0"/><path class="arc" d="M3 9a14 14 0 0 1 18 0"/></g><path class="slash" d="M4 4l16 16"/><path class="alert" d="M20.500 13.500v4M20.500 20.500v.01" stroke-width="2.200"/><path class="wired" d="M3.500 4.500h17v11h-17zM12 15.500v4M8 19.500h8"/></svg><svg id="volume" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h3l5-4v14l-5-4H4z"/><path class="wave" d="M15.500 9a4 4 0 0 1 0 6"/><path class="wave" d="M18.300 6a8.500 8.500 0 0 1 0 12"/><path class="cross" d="M16 9.500l5 5M21 9.500l-5 5"/></svg><svg id="battery" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2.500"/><path d="M22 10.500v3"/><rect id="battery-level" x="4" y="9" width="13" height="6" rx="1" fill="currentColor" stroke="none"/><path id="battery-bolt" d="M11.500 4.500L7 12.800h3.300L9.300 19.500 14 11.200h-3.300z" fill="currentColor" stroke="#1b212b" stroke-width="1.300" paint-order="stroke"/></svg></button>
+    <button class="b time" data-id="calendar" title="Calendar" aria-label="Calendar"><strong id="time"></strong><span id="date"></span></button>
+  </nav>
+  <section class="pill island" data-pill="island" aria-label="Now playing" hidden>
+    <button class="cover" id="cover" title="Show the player" aria-label="Show the player"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M9 17.500a2.500 2.500 0 1 1-1.600-2.300V6.200L18 4v10.500a2.500 2.500 0 1 1-1.600-2.300V7.800L9 9.300z"/></svg></button>
+    <div class="track"><span id="title"></span><span id="artist"></span></div>
+    <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
+    <div class="progress" id="progress"><span id="position"></span><div class="line"><i id="played"></i></div><span id="length"></span></div>
+    <div class="controls">
+      <button class="b" id="previous" title="Previous" aria-label="Previous"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5.500h2v13H6zM19 5.500v13L9.500 12z"/></svg></button>
+      <button class="b" id="toggle" title="Pause" aria-label="Pause"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path class="pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/><path class="play" d="M8 5l11.500 7L8 19z"/></svg></button>
+      <button class="b" id="next" title="Next" aria-label="Next"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5.500h2v13h-2zM5 5.500v13l9.500-6.500z"/></svg></button>
+    </div>
+  </section>
+  <div class="pill results" data-pill="results" id="results" role="listbox" aria-label="Search results" hidden></div>
+</body>
+</html>
