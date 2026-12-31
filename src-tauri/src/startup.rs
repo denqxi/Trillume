@@ -13,7 +13,7 @@ use windows::{
 #[cfg(test)]
 use windows::Win32::System::Registry::{REG_BINARY, RegDeleteTreeW};
 
-const NAME: PCWSTR = w!("Pillume");
+const NAME: PCWSTR = w!("Trillume");
 
 pub struct Startup {
     run: HSTRING,
@@ -92,7 +92,7 @@ mod tests {
 
     #[test]
     fn turning_it_on_and_off_for_this_program() {
-        let root = format!(r"Software\PillumeTest{}", std::process::id());
+        let root = format!(r"Software\TrillumeTest{}", std::process::id());
         let list = Startup::at(&root);
         let (here, elsewhere) = (r"C:\My Apps\pills.exe", r"C:\Old\pills.exe");
         let on_first = list.is_on(here);

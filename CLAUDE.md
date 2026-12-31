@@ -1,4 +1,4 @@
-# Pillume: project notes
+# Trillume: project notes
 
 Goal: minimalist Windows 11 taskbar replacement, Tauri 2 + plain HTML/CSS/JS.
 

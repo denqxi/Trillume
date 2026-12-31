@@ -1,4 +1,4 @@
-# Pillume
+# Trillume
 
 Three frosted-glass pills at the bottom of the screen: Start and widgets, pinned and open apps, system icons. Built with Tauri 2 for Windows 11.
 
