@@ -3,7 +3,7 @@
 Goal: minimalist Windows 11 taskbar replacement, Tauri 2 + plain HTML/CSS/JS.
 
 ## Design decisions
-- Three floating pills: left (Start, widgets), center (search, task view, pinned and open apps), right (tray, quick settings, clock).
+- Three floating pills: left (Start, widgets), center (search, task view, pinned and open apps), right (tray, quick settings, clock, show desktop).
 - Frosted glass: Windows blur behind a milky slate tint with a light sheen (a near-black tint looks flat over dark wallpapers), bright gradient hairline border, fully rounded.
 - One-color white icons; custom icons in src/icons override them. Only the music cover is in color.
 - Auto-hide, triggered at the bottom edge; all three appear together. Left slides off the left side, right off the right side, center off the bottom.

@@ -57,7 +57,7 @@ const GAP: f64 = 14.0; // space between the pills and the screen edge
 const HEIGHT: f64 = 60.0;
 const LEFT_WIDTH: f64 = 136.0;
 const LEFT_WIDTH_WEATHER: f64 = 176.0; // room for the temperature
-const RIGHT_WIDTH: f64 = 240.0;
+const RIGHT_WIDTH: f64 = 256.0;
 
 const SEARCH_WIDTH: f64 = 560.0;
 const RESULTS_GAP: f64 = 8.0; // between the pill and the results above it
@@ -99,6 +99,8 @@ fn open(id: &str, x: f64, app: AppHandle) -> Result<(), String> {
         "widgets" => press(&[WIN, b'W' as u16]),
         "quick" => press(&[WIN, b'A' as u16]),
         "calendar" => press(&[WIN, b'N' as u16]),
+        // Again brings the windows back.
+        "desktop" => press(&[WIN, b'D' as u16]),
         "hidden" => return hidden_icons(&app, x).map_err(|e| e.to_string()),
         _ => return Err(format!("unknown id: {id}")),
     }

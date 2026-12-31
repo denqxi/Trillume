@@ -22,6 +22,7 @@ Trillume puts three floating pills at the bottom of your screen. They slide away
 - **Search:** the center pill opens into a search box for your installed apps, with shortcuts to search your files or Google.
 - **Music island:** a small pill at the top of the screen shows what's playing, with controls when you point at it. Over a window it tucks into a thin line, so your browser tabs stay visible.
 - **Live icons:** Wi-Fi, volume and battery show their real state. Point at them for details.
+- **Show desktop:** click the thin line at the far right to see the desktop, and again to bring your windows back.
 - **Weather:** shows the temperature for a city you choose, in Celsius or Fahrenheit.
 - **Right-click menus:** close to the ones Windows shows for Start and for each app, with Trillume's options at the bottom.
 
