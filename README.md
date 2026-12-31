@@ -12,9 +12,7 @@ A minimalist, frosted-glass taskbar for Windows 11.
 
 Trillume puts three floating pills at the bottom of your screen. They slide away when you don't need them and come back when your mouse touches the bottom edge.
 
-```
-( ⊞  ☁ 29° )     ( ⌕  ▣ │ your pinned and open apps )     ( ⌃  Wi-Fi  volume  battery  9:36 )
-```
+![Three glass pills along the bottom of the screen: Start and weather on the left, search and apps in the center, system icons and the clock on the right](docs/images/pills.png)
 
 ## What it does
 
@@ -25,6 +23,10 @@ Trillume puts three floating pills at the bottom of your screen. They slide away
 - **Show desktop:** click the thin line at the far right to see the desktop, and again to bring your windows back.
 - **Weather:** shows the temperature for a city you choose, in Celsius or Fahrenheit.
 - **Right-click menus:** close to the ones Windows shows for Start and for each app, with Trillume's options at the bottom.
+
+<p align="center">
+  <img src="docs/images/search.png" width="600" alt="The center pill as a search box with calc typed in, and Calculator as the first result above it">
+</p>
 
 ## Install
 
