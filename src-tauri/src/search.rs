@@ -1,6 +1,6 @@
 //! Search from the center pill: installed apps, then hand-offs to files and the web.
 
-use crate::pins::take_string;
+use crate::{pins::take_string, weather::City};
 use serde::{Deserialize, Serialize};
 use windows::Win32::UI::Shell::{
     BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, KF_FLAG_DEFAULT,
@@ -16,12 +16,16 @@ pub struct Entry {
     pub id: String,
 }
 
-#[derive(Clone, Copy, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     App,
     Files,
     Web,
+    City,
+    NoWeather,
+    /// Only says something.
+    Note,
 }
 
 /// One line of the results panel.
@@ -96,6 +100,28 @@ pub fn rank<'a>(query: &str, apps: &'a [Entry]) -> Vec<&'a Entry> {
     hits.into_iter().map(|(_, _, app)| app).take(MOST_APPS).collect()
 }
 
+/// The city picker's lines. `found` is `None` when the weather service cannot be reached.
+/// Each city's key is its place in `found`.
+pub fn city_rows(found: Option<&[City]>) -> Vec<Row> {
+    let row = |kind, key: String, name: &str| Row { kind, key, name: name.into(), query: String::new() };
+    match found {
+        None => vec![row(Kind::Note, String::new(), "Can\u{2019}t reach the weather service")],
+        Some([]) => vec![row(Kind::Note, String::new(), "No city with that name")],
+        Some(cities) => cities
+            .iter()
+            .enumerate()
+            .map(|(i, city)| {
+                let name = if city.region.is_empty() { city.name.clone() } else { format!("{}, {}", city.name, city.region) };
+                row(Kind::City, i.to_string(), &name)
+            })
+            .collect(),
+    }
+}
+
+pub fn no_weather_row() -> Row {
+    Row { kind: Kind::NoWeather, key: String::new(), name: "Turn off the weather".into(), query: String::new() }
+}
+
 pub fn rows(query: &str, apps: &[Entry]) -> Vec<Row> {
     let query = query.trim();
     if query.is_empty() {
@@ -110,7 +136,7 @@ pub fn rows(query: &str, apps: &[Entry]) -> Vec<Row> {
 }
 
 /// Everything but plain letters and digits is escaped, so a query cannot add options.
-fn escape(text: &str) -> String {
+pub fn escape(text: &str) -> String {
     text.bytes()
         .map(|b| match b {
             b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' => (b as char).to_string(),
@@ -130,6 +156,16 @@ pub fn files_link(query: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_city_picker_says_when_there_is_nothing() {
+        let city = |name: &str, region: &str| City { name: name.into(), region: region.into(), latitude: 0.0, longitude: 0.0 };
+        let rows = city_rows(Some(&[city("London", "England"), city("Nowhere", "")]));
+        assert_eq!((rows[0].kind, rows[0].key.as_str(), rows[0].name.as_str()), (Kind::City, "0", "London, England"));
+        assert_eq!(rows[1].name, "Nowhere");
+        assert_eq!(city_rows(Some(&[]))[0].kind, Kind::Note);
+        assert_ne!(city_rows(None)[0].name, city_rows(Some(&[]))[0].name);
+    }
 
     fn find(query: &str, names: &[&str]) -> Vec<String> {
         let apps: Vec<Entry> =

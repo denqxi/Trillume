@@ -12,6 +12,7 @@ Goal: minimalist Windows 11 taskbar replacement, Tauri 2 + plain HTML/CSS/JS.
 - The right pill slides aside while Windows' quick settings or calendar is open: those panels cannot be moved or shortened without cutting them off. The center pill does the same for Start and Windows' own search.
 - Music island at the top center: drops in as a dot, opens into a small pill while something plays, a card with controls under the mouse, and closes back into a dot to leave. Over a window it tucks into a thin line at the top edge 3 s after a song starts, so tabs stay usable; the mouse must rest on the line to open the card. Leaves 10 s after a pause, or with the player; hidden in full screen. A paused player keeps it until another one plays, so its play button never starts a different app.
 - The Wi-Fi, volume and battery icons are live: signal arcs (or a cable, a slash, a "!" without internet), sound waves or a cross, charge and a bolt while plugged in.
+- Weather: Open-Meteo, only for a city the user picks (the search field doubles as the picker). Nothing is sent before that. Every 30 min; a reading older than 2 h gives way to the plain cloud. Its license asks for the credit in the tooltip.
 - Pins come from the Windows taskbar. A dot marks open apps, a wider dash the one in front.
 - Spatial click sound panned by icon position.
 
@@ -28,6 +29,7 @@ Goal: minimalist Windows 11 taskbar replacement, Tauri 2 + plain HTML/CSS/JS.
 - src-tauri/src/taskbar.rs: hides the Windows taskbar. A guard process owned by Explorer restores it however this app ends; an ordinary child dies with the dev tools.
 - src-tauri/src/media.rs: what is playing and its controls. Needs multithreaded COM; on a thread set up for shell calls it hangs forever.
 - src-tauri/src/{battery,volume,network}.rs: what the right pill's icons show
+- src-tauri/src/weather.rs: city lookup and current weather
 - src-tauri/src/icons.rs: app icons as PNG
 - src-tauri/src/tray.rs: opens Windows' hidden tray icons by pressing the taskbar's own arrow through UI Automation
 - src-tauri/tauri.conf.json: starting window sizes (lib.rs sets the real ones). The identifier keeps the project's old name, floating-taskbar, because the saved settings live under it.
@@ -40,5 +42,4 @@ Goal: minimalist Windows 11 taskbar replacement, Tauri 2 + plain HTML/CSS/JS.
 
 ## Not done yet
 - Pinning and unpinning from the pill itself (use the Windows taskbar)
-- Live weather (the icon is static)
 

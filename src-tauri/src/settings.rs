@@ -1,5 +1,6 @@
 //! The choices from the right-click menu, kept between runs.
 use serde::{Deserialize, Serialize};
+use crate::weather::City;
 use std::path::Path;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -10,11 +11,14 @@ pub struct Settings {
     /// The Windows taskbar's own auto-hide state from before we hid it.
     pub taskbar_before: Option<isize>,
     pub music_island: bool,
+    /// Whose weather to show. Nothing is asked online without one.
+    pub city: Option<City>,
+    pub fahrenheit: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { always_open: false, hide_taskbar: false, taskbar_before: None, music_island: true }
+        Self { always_open: false, hide_taskbar: false, taskbar_before: None, music_island: true, city: None, fahrenheit: false }
     }
 }
 
@@ -39,7 +43,8 @@ mod tests {
     #[test]
     fn choices_survive_a_restart() {
         let file = std::env::temp_dir().join(format!("pills-{}", std::process::id())).join("settings.json");
-        let chosen = Settings { always_open: true, hide_taskbar: true, taskbar_before: Some(0), music_island: false };
+        let city = City { name: "London".into(), region: "England".into(), latitude: 51.5, longitude: -0.1 };
+        let chosen = Settings { always_open: true, hide_taskbar: true, taskbar_before: Some(0), music_island: false, city: Some(city), fahrenheit: true };
         chosen.save(&file).unwrap();
         assert_eq!(Settings::load(&file), chosen);
         std::fs::write(&file, "{ broken").unwrap();

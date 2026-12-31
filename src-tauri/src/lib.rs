@@ -12,12 +12,14 @@ mod startup;
 mod taskbar;
 mod tray;
 mod volume;
+mod weather;
 
 use apps::{App, Panel};
 use glass::Rect;
 use battery::Battery;
 use network::Network;
 use volume::Volume;
+use weather::{City, Reading, Sky};
 use media::Track;
 use motion::{Glide, Island, Mood, Shape, Side, Slide};
 use search::{Kind, Row};
@@ -31,7 +33,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 use tauri::{
     AppHandle, Emitter, Manager, State, WebviewWindow,
@@ -49,6 +51,7 @@ use windows::Win32::{
 const GAP: f64 = 14.0; // space between the pills and the screen edge
 const HEIGHT: f64 = 60.0;
 const LEFT_WIDTH: f64 = 136.0;
+const LEFT_WIDTH_WEATHER: f64 = 176.0; // room for the temperature
 const RIGHT_WIDTH: f64 = 240.0;
 
 const SEARCH_WIDTH: f64 = 560.0;
@@ -215,6 +218,9 @@ fn menu(app: AppHandle, window: WebviewWindow, choices: State<Choices>) -> Resul
                 &start,
                 &check("music_island", "Music island", now.music_island)?,
                 &PredefinedMenuItem::separator(&app)?,
+                &MenuItem::with_id(&app, "city", "Weather city\u{2026}", true, None::<&str>)?,
+                &check("fahrenheit", "Fahrenheit", now.fahrenheit)?,
+                &PredefinedMenuItem::separator(&app)?,
                 &MenuItem::with_id(&app, "quit", "Quit", true, None::<&str>)?,
             ],
         )?;
@@ -232,6 +238,20 @@ fn chosen(app: &AppHandle, id: &str) {
         "auto_hide" => choices.change(|s| s.always_open = false),
         "music_island" => choices.change(|s| s.music_island = !s.music_island),
         "always_open" => choices.change(|s| s.always_open = true),
+        "fahrenheit" => {
+            choices.change(|s| s.fahrenheit = !s.fahrenheit);
+            let _ = app.emit_to("left", "weather", weather_shown(app));
+        }
+        "city" => {
+            // The closing menu gives the focus back; the picker must take it after that.
+            let app = app.clone();
+            thread::spawn(move || {
+                while app.state::<Choices>().menu_open.load(Ordering::SeqCst) {
+                    thread::sleep(Duration::from_millis(10));
+                }
+                let _ = app.emit_to("center", "pick_city", ());
+            });
+        }
         "hide_taskbar" if choices.get().hide_taskbar => choices.show_taskbar(),
         "hide_taskbar" => choices.hide_taskbar(),
         "startup" => {
@@ -265,6 +285,8 @@ struct Finder {
     /// How tall the results panel should be, before display scaling.
     height: Mutex<f64>,
     installed: Mutex<Vec<search::Entry>>,
+    /// The cities in the results panel.
+    cities: Mutex<Vec<City>>,
     /// The window to go back to when search is cancelled.
     front: Mutex<isize>,
 }
@@ -312,6 +334,40 @@ fn find(query: &str, finder: State<Finder>) -> Vec<Row> {
     search::rows(query, &finder.installed.lock().unwrap())
 }
 
+#[tauri::command(async)]
+fn find_city(query: &str, finder: State<Finder>, choices: State<Choices>) -> Vec<Row> {
+    let query = query.trim();
+    if query.is_empty() {
+        return choices.get().city.map(|_| search::no_weather_row()).into_iter().collect();
+    }
+    // The service finds nothing for a single letter.
+    if query.chars().count() < 2 {
+        return vec![];
+    }
+    let found = weather::find(query);
+    let rows = search::city_rows(found.as_deref());
+    *finder.cities.lock().unwrap() = found.unwrap_or_default();
+    rows
+}
+
+#[tauri::command(async)]
+fn pick_city(kind: Kind, key: &str, name: &str, app: AppHandle, finder: State<Finder>) -> Result<(), String> {
+    let city = match kind {
+        Kind::City => {
+            let cities = finder.cities.lock().unwrap();
+            // A slower answer may have replaced the list the page shows.
+            let same = |city: &&City| name.starts_with(&city.name);
+            let city = key.parse::<usize>().ok().and_then(|i| cities.get(i)).filter(same).cloned();
+            Some(city.ok_or_else(|| format!("unknown city: {name}"))?)
+        }
+        Kind::NoWeather => None,
+        _ => return Ok(()),
+    };
+    app.state::<Choices>().change(|s| s.city = city);
+    close_search(app.clone(), finder);
+    Ok(())
+}
+
 #[tauri::command]
 fn size_results(height: f64, finder: State<Finder>) {
     if height.is_finite() && finder.open.load(Ordering::SeqCst) {
@@ -328,10 +384,84 @@ fn run_result(kind: Kind, key: &str, query: &str, app: AppHandle, finder: State<
         Kind::App => return Err(format!("unknown app: {key}")),
         Kind::Files => search::files_link(query),
         Kind::Web => search::web_link(query),
+        _ => return Err("not something to open".into()),
     };
     let result = apps::launch(&target);
     end_search(&app);
     result
+}
+
+/// The last weather, and whose and when it was.
+#[derive(Default)]
+struct Weather(Mutex<Option<(City, Reading, SystemTime)>>);
+
+/// What the weather button shows.
+#[derive(Clone, serde::Serialize)]
+struct WeatherShown {
+    city: String,
+    sky: Sky,
+    night: bool,
+    degrees: i32,
+    unit: char,
+    /// Milliseconds since 1970, as the page counts.
+    read_at: u64,
+}
+
+fn weather_shown(app: &AppHandle) -> Option<WeatherShown> {
+    let (city, reading, at) = app.state::<Weather>().0.lock().unwrap().clone()?;
+    // Only now: the page can ask before the choices are loaded, but there is no weather yet.
+    let fahrenheit = app.state::<Choices>().get().fahrenheit;
+    Some(WeatherShown {
+        city: city.name,
+        sky: reading.sky,
+        night: reading.night,
+        degrees: weather::degrees(reading.celsius, fahrenheit),
+        unit: if fahrenheit { 'F' } else { 'C' },
+        read_at: at.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis() as u64,
+    })
+}
+
+#[tauri::command]
+fn weather_now(app: AppHandle) -> Option<WeatherShown> {
+    weather_shown(&app)
+}
+
+/// Keep the weather fresh. Goes by the clock, so it catches up at once after sleep.
+fn watch_weather(app: AppHandle) {
+    const EVERY: Duration = Duration::from_secs(30 * 60);
+    const RETRY: Duration = Duration::from_secs(2 * 60);
+    const KEEP: Duration = Duration::from_secs(2 * 60 * 60);
+    let age = |at: SystemTime| at.elapsed().unwrap_or(Duration::MAX);
+    // The city last asked about, when, and whether it worked.
+    let mut asked: Option<(City, SystemTime, bool)> = None;
+    loop {
+        let city = app.state::<Choices>().get().city;
+        let weather = app.state::<Weather>();
+        let outdated = weather.0.lock().unwrap().as_ref().is_some_and(|(of, _, at)| Some(of) != city.as_ref() || age(*at) > KEEP);
+        if outdated {
+            *weather.0.lock().unwrap() = None;
+            let _ = app.emit_to("left", "weather", weather_shown(&app));
+        }
+        if let Some(city) = city {
+            let due = asked.as_ref().is_none_or(|(of, at, worked)| {
+                *of != city || age(*at) > if *worked { EVERY } else { RETRY }
+            });
+            if due {
+                let reading = weather::read(&city);
+                asked = Some((city.clone(), SystemTime::now(), reading.is_some()));
+                // The user may have picked another one meanwhile.
+                if let Some(reading) = reading
+                    && app.state::<Choices>().get().city.as_ref() == Some(&city)
+                {
+                    *weather.0.lock().unwrap() = Some((city, reading, SystemTime::now()));
+                    let _ = app.emit_to("left", "weather", weather_shown(&app));
+                }
+            }
+        } else {
+            asked = None;
+        }
+        thread::sleep(SCAN_EVERY);
+    }
 }
 
 /// What the music island shows.
@@ -520,6 +650,7 @@ fn island_spot(app: &AppHandle) -> Option<Rect> {
 struct Stage {
     slides: [Slide; 3],
     out: [bool; 3],
+    left_width: Glide,
     center_width: Glide,
     results_height: Glide,
     island: Slide,
@@ -549,7 +680,7 @@ fn draw(app: &AppHandle, stage: &Stage) -> tauri::Result<()> {
     let bounds = motion::open_sides(area, full(&monitor), &monitors);
     let scaled = |size: f64| (size * monitor.scale_factor()).round() as i32;
     let gap = scaled(GAP);
-    let (left, right) = (scaled(LEFT_WIDTH), scaled(RIGHT_WIDTH));
+    let (left, right) = (scaled(stage.left_width.now()), scaled(RIGHT_WIDTH));
     let place = |label: &str, hwnd: HWND, pill: Rect, radius: i32, above: HWND, entering: bool| {
         let cut = || {
             glass::clip(hwnd, pill, bounds);
@@ -661,6 +792,7 @@ fn auto_hide(app: AppHandle) {
     let mut stage = Stage {
         slides: [0.0; 3].map(|progress| Slide { progress }),
         out: [false; 3],
+        left_width: Glide::at(LEFT_WIDTH),
         center_width: Glide::at(0.0),
         results_height: Glide::at(0.0),
         island: Slide { progress: 0.0 },
@@ -745,6 +877,11 @@ fn auto_hide(app: AppHandle) {
         let asked = *app.state::<CenterWidth>().0.lock().unwrap();
         stage.center_width.aim(if searching { SEARCH_WIDTH } else { asked });
         stage.results_height.aim(*app.state::<Finder>().height.lock().unwrap());
+        let has_weather = app.state::<Weather>().0.lock().unwrap().is_some();
+        stage.left_width.aim(if has_weather { LEFT_WIDTH_WEATHER } else { LEFT_WIDTH });
+        if stage.slides[0].progress == 0.0 {
+            stage.left_width.step(0.0, false);
+        }
         if stage.slides[1].progress == 0.0 {
             // Nobody sees the pill, so it can take its size at once.
             stage.center_width.step(0.0, false);
@@ -754,7 +891,7 @@ fn auto_hide(app: AppHandle) {
         let layout = app.primary_monitor().ok().flatten().map(|m| (m.work_area().position, m.work_area().size));
         let arrived = stage.slides.iter().zip(stage.out).all(|(s, out)| s.progress == f64::from(u8::from(out)));
         let island_arrived = stage.island.progress == f64::from(u8::from(stage.island_out));
-        let sized = [&stage.center_width, &stage.results_height, &stage.island_width, &stage.island_height, &stage.island_gap]
+        let sized = [&stage.left_width, &stage.center_width, &stage.results_height, &stage.island_width, &stage.island_height, &stage.island_gap]
             .iter()
             .all(|size| size.done());
         let out = want || stage.island_out;
@@ -791,6 +928,7 @@ fn auto_hide(app: AppHandle) {
         for (slide, out) in stage.slides.iter_mut().zip(stage.out) {
             slide.step(out, passed, animate);
         }
+        stage.left_width.step(passed, animate);
         stage.center_width.step(passed, animate);
         stage.results_height.step(passed, animate);
         let island_before = stage.island.progress;
@@ -866,7 +1004,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open, menu, frosted, list_apps, activate, app_icon, resize_center,
             open_search, close_search, find, size_results, run_result,
-            now_playing, cover, control_music, show_player, status_now
+            now_playing, cover, control_music, show_player, status_now,
+            find_city, pick_city, weather_now
         ])
         // Pages can call in before setup runs, so their state comes first.
         .manage(Frosted::default())
@@ -874,6 +1013,7 @@ pub fn run() {
         .manage(Icons::default())
         .manage(Finder::default())
         .manage(Player::default())
+        .manage(Weather::default())
         .manage(CenterWidth(Mutex::new(300.0)))
         .on_menu_event(|app, event| chosen(app, event.id().as_ref()))
         .setup(|app| {
@@ -899,6 +1039,8 @@ pub fn run() {
             thread::spawn(move || scan(handle));
             let handle = app.handle().clone();
             thread::spawn(move || watch_music(handle));
+            let handle = app.handle().clone();
+            thread::spawn(move || watch_weather(handle));
             let handle = app.handle().clone();
             thread::spawn(move || auto_hide(handle));
             Ok(())

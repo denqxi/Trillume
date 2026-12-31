@@ -24,6 +24,9 @@ function tick(element) {
   osc.stop(audio.currentTime + 0.09);
 }
 
+// What the weather button shows without weather
+let plainWeather = [...document.querySelector('[data-id="widgets"]').childNodes];
+
 for (const button of pill.querySelectorAll("button[data-id]")) {
   button.addEventListener("click", () => {
     tick(button);
@@ -36,7 +39,10 @@ for (const button of pill.querySelectorAll("button[data-id]")) {
   if (!["quick", "calendar"].includes(button.dataset.id)) {
     const img = new Image();
     img.alt = "";
-    img.onload = () => button.replaceChildren(img);
+    img.onload = () => {
+      if (button.dataset.id === "widgets") plainWeather = [img];
+      if (!button.classList.contains("live")) button.replaceChildren(img);
+    };
     img.src = `icons/${button.dataset.id}.svg`;
   }
 }
@@ -139,12 +145,18 @@ const RESULTS_PADDING = 16;
 let rows = [];
 let selected = 0;
 let lastSearch = 0;
+let pickingCity = false;
 
-function openSearch() {
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function openSearch(forCity = false) {
+  pickingCity = forCity;
   document.body.classList.add("searching");
   queryBox.value = "";
+  queryBox.placeholder = forCity ? "Type a city for the weather" : "Search apps, files, web";
+  queryBox.setAttribute("aria-label", queryBox.placeholder);
   showRows([]);
-  invoke("open_search").then(() => queryBox.focus()).catch((error) => {
+  invoke("open_search").then(() => queryBox.focus()).then(() => forCity && search()).catch((error) => {
     console.error(error);
     invoke("close_search");
     collapseSearch();
@@ -164,17 +176,32 @@ function showRows(next) {
   invoke("size_results", { height: rows.length ? rows.length * ROW_HEIGHT + RESULTS_PADDING : 0 });
 }
 
-const runRow = ({ kind, key, query }) => invoke("run_result", { kind, key, query }).catch(console.error);
+function runRow({ kind, key, name, query }) {
+  if (kind === "note") return;
+  const picks = kind === "city" || kind === "noweather";
+  invoke(picks ? "pick_city" : "run_result", { kind, key, name, query }).catch(console.error);
+}
+
+async function search() {
+  const mine = ++lastSearch;
+  const query = queryBox.value;
+  if (pickingCity && query) {
+    // Enter must not hit "Turn off" while the cities are on their way
+    if (rows[0]?.kind === "noweather") showRows([]);
+    // Ask online once the typing pauses, not for every letter
+    await wait(300);
+    if (mine !== lastSearch) return;
+  }
+  const found = await invoke(pickingCity ? "find_city" : "find", { query });
+  // A slower, older answer must not replace a newer one
+  if (mine === lastSearch) showRows(found);
+}
 
 if (name === "center") {
   listen("search_closed", collapseSearch);
   document.getElementById("close-search").addEventListener("click", () => invoke("close_search"));
-  queryBox.addEventListener("input", async () => {
-    const mine = ++lastSearch;
-    const found = await invoke("find", { query: queryBox.value });
-    // A slower, older answer must not replace a newer one
-    if (mine === lastSearch) showRows(found);
-  });
+  listen("pick_city", () => openSearch(true));
+  queryBox.addEventListener("input", () => search().catch(console.error));
   queryBox.addEventListener("keydown", (e) => {
     if (e.isComposing) return;
     if (e.key === "Escape") invoke("close_search");
@@ -208,8 +235,10 @@ function drawResults({ rows, selected }) {
     if (row.kind === "app") {
       icon.textContent = [...row.name][0].toUpperCase();
       resultIcon(row.key).then((src) => src && loadImage(src)).then((img) => img && icon.replaceChildren(img)).catch(console.error);
-    } else {
+    } else if (row.kind === "files" || row.kind === "web") {
       icon.append(document.querySelector("#finder svg").cloneNode(true));
+    } else {
+      icon.append(drawing(row.kind === "city" ? PLACE : SKIES.cloudy, 20));
     }
     line.addEventListener("click", () => {
       tick(line);
@@ -219,6 +248,53 @@ function drawResults({ rows, selected }) {
   }));
 }
 if (name === "results") listen("results", (event) => drawResults(event.payload));
+
+// Weather, in the left pill
+const PLACE = '<path d="M12 21s-6.500-6-6.500-11a6.500 6.500 0 0 1 13 0c0 5-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.300"/>';
+const LOW_CLOUD = '<path d="M8 15h9a3.800 3.800 0 0 0 .5-7.600 5.800 5.800 0 0 0-11 1.500A3.100 3.100 0 0 0 8 15z"/>';
+const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>';
+const MOON = '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>';
+const FRONT_CLOUD = '<path d="M9 19.500h7.500a3.300 3.300 0 0 0 .4-6.600 5 5 0 0 0-9.500 1.300A2.700 2.700 0 0 0 9 19.500z"/>';
+const SKIES = {
+  clear: SUN,
+  partly: '<path d="M8 3v1.500M3 8h1.500M4.400 4.400l1.100 1.100M11.600 4.400l-1.100 1.100M5.300 11.200A3.500 3.500 0 1 1 11 7"/>' + FRONT_CLOUD,
+  cloudy: '<path d="M8 18h9a4 4 0 0 0 .5-8 6 6 0 0 0-11.300 1.500A3.300 3.300 0 0 0 8 18z"/>',
+  fog: LOW_CLOUD + '<path d="M5 18.500h14M7.500 21.500h9"/>',
+  rain: LOW_CLOUD + '<path d="M9 18l-1 3M13 18l-1 3M17 18l-1 3"/>',
+  snow: LOW_CLOUD + '<path d="M8.500 18.500v.01M12.500 18.500v.01M16.500 18.500v.01M10.500 21.500v.01M14.500 21.500v.01" stroke-width="2.200"/>',
+  storm: LOW_CLOUD + '<path d="M13 15l-2.500 3.500h3L11 22"/>',
+};
+const NIGHT_SKIES = { clear: MOON, partly: '<path d="M4.700 11.500A4.500 4.500 0 0 1 8.500 3.500a3.700 3.700 0 0 0 4 4.800"/>' + FRONT_CLOUD };
+const SKY_NAMES = { clear: "Clear", partly: "Partly cloudy", cloudy: "Cloudy", fog: "Fog", rain: "Rain", snow: "Snow", storm: "Thunderstorm" };
+
+// Only for the fixed drawings above
+function drawing(paths, size) {
+  const holder = document.createElement("template");
+  holder.innerHTML = `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+  return holder.content.firstChild;
+}
+
+function drawWeather(weather) {
+  const button = pill.querySelector('[data-id="widgets"]');
+  button.classList.toggle("live", Boolean(weather));
+  if (!weather) {
+    button.replaceChildren(...plainWeather);
+    button.title = "Weather and widgets";
+    button.setAttribute("aria-label", button.title);
+    return;
+  }
+  const { city, sky, night, degrees, unit, read_at } = weather;
+  const label = document.createElement("span");
+  label.textContent = `${degrees}\u00b0`;
+  button.replaceChildren(drawing((night && NIGHT_SKIES[sky]) || SKIES[sky], 22), label);
+  const at = new Date(read_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  button.title = `${city}\n${SKY_NAMES[sky]}, ${degrees} \u00b0${unit}\nUpdated ${at}, Open-Meteo.com`;
+  button.setAttribute("aria-label", `Weather in ${city}: ${SKY_NAMES[sky]}, ${degrees} \u00b0${unit}`);
+}
+if (name === "left") {
+  listen("weather", (event) => drawWeather(event.payload))
+    .then(() => invoke("weather_now")).then(drawWeather).catch(console.error);
+}
 
 // Network, volume and battery, in the right pill
 const LEVEL_WIDTH = 13;
